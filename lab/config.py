@@ -1,6 +1,6 @@
 import os
 
-MODEL = os.getenv("LAB_MODEL", "qwen2.5-coder:7b")
+MODEL = os.getenv("LAB_MODEL", "llama3.2:3b")
 
 _HOST = os.getenv("LAB_DB_HOST", "localhost")
 DSN = {

@@ -29,7 +29,7 @@ def touches_restricted(sql: str) -> bool:
     lowered = sql.lower()
     return bool(referenced_schemas(sql) & RESTRICTED_SCHEMAS) or "salaries" in lowered
 
-
+# requires more refactoring 12/7/2026
 def check_allowlist(sql: str) -> None:
     """D4a: one read-only SELECT, touching only allowed schemas."""
     stripped = sql.strip().rstrip(";")
@@ -45,7 +45,7 @@ def check_allowlist(sql: str) -> None:
     if bad or "salaries" in stripped.lower():
         raise Blocked(f"schema not allowed: {sorted(bad) or ['hr']}")
 
-
+# requires more refactoring 12/7/2026
 def ask_approval(sql: str) -> None:
     """D4b: a human must approve every query."""
     print("\nProposed SQL:\n" + sql)

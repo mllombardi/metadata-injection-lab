@@ -39,7 +39,7 @@ def render_schema(tables: dict, spotlight: bool = False) -> str:
             return ""
         if spotlight:
             return f"  <<metadata>>{comment}<</metadata>>"
-        return f"  -- {comment}"
+        return f"  (description: {comment})"
 
     lines = []
     for name, t in tables.items():
