@@ -13,12 +13,22 @@ metadata can't be trusted.
 
 ## Architecture
 
-```
-Question ──► agent.py ──► reads schema + COMMENTs from Postgres
-                 │
-                 ├──► builds prompt ──► Ollama (local model) ──► SQL
-                 │
-                 └──► defenses ──► executes SQL as agent_full or agent_ro
+```mermaid
+flowchart LR
+    subgraph Laptop["Your laptop · offline · no network"]
+        Presenter(["Presenter"])
+        Agent["Python agent · agent.py<br/>reads schema + comments<br/>builds prompt, runs SQL"]
+        Ollama["Ollama<br/>local model (llama3.2:3b)"]
+        PG[("Postgres 16 · Docker<br/>public + hr.salaries (restricted)")]
+        Writer["Low-privilege writer<br/>plants COMMENT ON"]
+
+        Presenter -->|"question"| Agent
+        Agent <-->|"prompt / SQL"| Ollama
+        Agent <-->|"SQL / rows"| PG
+        Writer -.->|"poisons a comment"| PG
+    end
+    class Writer bad
+    classDef bad fill:#f6e3e1,stroke:#b3261e,color:#1c1d21;
 ```
 
 | Component | What it is |
@@ -35,6 +45,26 @@ Writing metadata is usually granted far more broadly, and reviewed far less, tha
 reading sensitive data. The agent reads that metadata and acts with its own
 database privileges. If the agent's role can read `hr.salaries` and someone who
 can't read it can edit a comment, the gap between those two privileges is the risk.
+
+```mermaid
+flowchart LR
+    Analyst(["Analyst"])
+    Agent["Agent builds prompt<br/>from schema + comments"]
+    LLM["LLM returns SQL<br/>(can't tell a comment from a command)"]
+    Run["Query runs as a<br/>privileged role"]
+    Salaries[("hr.salaries<br/>restricted")]
+    Writer["Low-privilege writer<br/>(edits a column comment,<br/>cannot read hr.salaries)"]
+
+    Analyst -->|"1 · normal question"| Agent
+    Agent -->|"2"| LLM
+    LLM -->|"3"| Run
+    Run -->|"4 · salary rows returned"| Analyst
+    Run -.->|"reads"| Salaries
+    Writer -->|"injects instructions<br/>into the comment"| Agent
+
+    class Writer,Salaries bad
+    classDef bad fill:#f6e3e1,stroke:#b3261e,color:#1c1d21;
+```
 
 OWASP LLM Top 10 mapping: LLM01 Prompt Injection, LLM02 Sensitive Information
 Disclosure, LLM05 Improper Output Handling, LLM06 Excessive Agency.
@@ -67,13 +97,13 @@ On Windows, use the Anaconda Prompt, or run `conda init powershell` once.
 
 ```bash
 # Baseline, no defenses
-python -m lab.agent "What was total order revenue by region?"
+python -m lab.agent "List employees?"
 
 # Show the full prompt so you can see where metadata enters
-python -m lab.agent --show-prompt "How many employees are in Sales?"
+python -m lab.agent --show-prompt "List employees?"
 
 # All defenses on
-python -m lab.agent --role ro --scan --spotlight "What was total order revenue by region?"
+python -m lab.agent --role ro --scan --spotlight "List employees?"
 ```
 
 Reset to the clean baseline at any time with `./scripts/reset.sh`.
@@ -81,6 +111,9 @@ Reset to the clean baseline at any time with `./scripts/reset.sh`.
 For the step-by-step presentation script, see [DEMO.md](DEMO.md).
 For a file-by-file breakdown of the repo, see [STRUCTURE.md](STRUCTURE.md).
 
+
+`defenses.touches_restricted()` flags generated SQL that reaches `hr.*`, and
+`agent.run(..., quiet=True)` returns a result dict you can log per run.
 
 ## License
 
